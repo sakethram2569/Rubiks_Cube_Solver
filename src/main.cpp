@@ -317,16 +317,65 @@ void runPhase7b() {
     std::cout << "  BitCubeV2 vs BitCube: " << (v1Ms / v2Ms) << "x\n";
 }
 
+// Solves a scramble typed by the user, e.g.  cube_solver --solve "R U R' F2"
+int solveUserScramble(const std::string& scrambleText, const std::string& pdbPath) {
+    std::string error;
+    auto scramble = parseMoves(scrambleText, error);
+    if (!scramble) {
+        std::cerr << "Could not read scramble: " << error << "\n";
+        return 1;
+    }
+
+    Cube cube;                                   // starts solved
+    for (const Move& m : *scramble) cube.move(m.face, m.turns);
+
+    std::cout << "Scramble (" << scramble->size() << " moves): " << movesToString(*scramble) << "\n";
+    if (cube.isSolved()) {
+        std::cout << "The cube is already solved.\n";
+        return 0;
+    }
+    if (scramble->size() > 13) {
+        std::cout << "Note: with only the corner pattern database, scrambles longer than "
+                     "about 13 moves can take minutes.\n";
+    }
+
+    std::vector<uint8_t> pdb = getCornerPDB(pdbPath);
+
+    long long nodes = 0;
+    auto start = Clock::now();
+    auto solution = solveIDAStar(cube, pdb, nodes, 2000000000LL);
+    double ms = elapsedMs(start, Clock::now());
+
+    AlgoResult r = verify(cube, solution.has_value(), ms, nodes, solution);
+    if (!r.solved) {
+        std::cout << "No solution found within the node limit.\n";
+        return 1;
+    }
+    std::cout << "Optimal solution (" << solution->size() << " moves): "
+              << movesToString(*solution) << "\n"
+              << std::fixed << std::setprecision(1) << r.ms << " ms, "
+              << r.nodes << " nodes expanded, verify: "
+              << (r.verified ? "OK" : "*** BROKEN ***") << "\n";
+    return r.verified ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
     bool fullBenchmark = false;
     bool phase7 = false;
     bool phase7b = false;
+    std::string scrambleText;
+    bool solveMode = false;
+    std::string pdbPath = "../corner_pdb.bin";
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--benchmark") fullBenchmark = true;
         if (arg == "--phase7") phase7 = true;
         if (arg == "--phase7b") phase7b = true;
+        if (arg == "--solve" && i + 1 < argc) { solveMode = true; scrambleText = argv[++i]; }
+        if (arg == "--pdb" && i + 1 < argc) pdbPath = argv[++i];
     }
+
+    if (solveMode) return solveUserScramble(scrambleText, pdbPath);
 
     if (phase7b) { runPhase7b(); return 0; }
     if (phase7) { runPhase7(); return 0; }
@@ -336,7 +385,7 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    std::vector<uint8_t> pdb = getCornerPDB("../corner_pdb.bin");
+    std::vector<uint8_t> pdb = getCornerPDB(pdbPath);
 
     std::cout << "Quick check (5 scrambles at 8 moves, IDA*):\n";
     for (int i = 1; i <= 5; ++i) {
@@ -348,7 +397,8 @@ int main(int argc, char** argv) {
                   << r.solutionLen << " moves, verify: "
                   << (r.verified ? "OK" : "*** BROKEN ***") << "\n";
     }
-    std::cout << "\nRun with --benchmark, --phase7, or --phase7b.\n";
+    std::cout << "\nRun with --solve \"R U R' F2\" to solve your own scramble, "
+                 "or --benchmark, --phase7, --phase7b.\n";
 
     return 0;
 }

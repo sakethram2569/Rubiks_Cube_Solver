@@ -4,6 +4,11 @@ A 3x3 Rubik's Cube solver built from scratch in C++, implementing BFS, DFS,
 IDDFS, and Korf's IDA* algorithm with an admissible corner pattern database
 heuristic.
 
+**Headline result:** on 8-move scrambles, IDA* with the corner pattern
+database solved 20/20 optimally in 5.0 ms on average, expanding about
+12,700x fewer nodes than naive DFS (382M -> ~30K). See
+[Benchmark results](#benchmark-results).
+
 ## Algorithms implemented
 
 - **State representation**: cubie-level model — permutation + orientation
@@ -28,7 +33,31 @@ cmake .. -G "Ninja"
 cmake --build .
 ./cube_solver             # quick 5-scramble smoke test
 ./cube_solver --benchmark # full evidence-generating benchmark suite
+./test_parse_moves        # unit tests for the move parser
 ```
+
+## Solve your own scramble
+
+Pass a scramble in standard notation: faces `U D L R F B`, a plain letter
+for a clockwise quarter turn, `'` for counter-clockwise, `2` for a half turn.
+
+```bash
+./cube_solver --solve "F2 L' U B2 R D' F U' L2 B"
+```
+
+```
+Scramble (10 moves): F2 L' U B2 R D' F U' L2 B
+Loaded corner pattern database from ../corner_pdb.bin
+Optimal solution (10 moves): B' L2 U F' D R' B2 U' L F2
+22.3 ms, 239219 nodes expanded, verify: OK
+```
+
+The solution is checked by applying it to the scrambled cube (`verify: OK`).
+Invalid input is rejected with a message naming the bad move. Use
+`--pdb <path>` if the pattern database is not at `../corner_pdb.bin`
+(the default assumes you run from the `build/` folder). With only the corner
+heuristic, scrambles longer than about 13 moves can take minutes; see
+Known limitations.
 
 The corner pattern database (`corner_pdb.bin`, ~88MB) is built automatically
 on first run and cached at the project root — every run after that loads it
@@ -150,5 +179,7 @@ src/
   cube.cpp
   search.cpp
   pdb.cpp
-  main.cpp      -- quick smoke test + --benchmark suite
+  main.cpp      -- --solve, quick smoke test, --benchmark suite
+tests/
+  test_parse_moves.cpp -- unit tests for the move-notation parser
 ```

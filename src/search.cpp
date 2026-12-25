@@ -1,4 +1,5 @@
 #include "search.h"
+#include <sstream>
 #include "pdb.h"
 #include <random>
 #include <queue>
@@ -97,6 +98,33 @@ std::string moveToString(const Move& m) {
     if (m.turns == 2) s += "2";
     else if (m.turns == 3) s += "'";
     return s;
+}
+
+std::optional<std::vector<Move>> parseMoves(const std::string& text, std::string& error) {
+    std::vector<Move> moves;
+    std::istringstream in(text);
+    std::string token;
+    const std::string faces = "UDLRFB";   // same order as Cube::Face
+
+    while (in >> token) {                 // >> splits on any whitespace
+        size_t faceIndex = token.empty() ? std::string::npos : faces.find(token[0]);
+        if (faceIndex == std::string::npos) {
+            error = "unknown face in \"" + token + "\" (use U, D, L, R, F or B)";
+            return std::nullopt;
+        }
+
+        std::string suffix = token.substr(1);
+        int turns;
+        if (suffix.empty())       turns = 1;   // R   = clockwise quarter turn
+        else if (suffix == "'")   turns = 3;   // R'  = counter-clockwise = 3 clockwise
+        else if (suffix == "2")   turns = 2;   // R2  = half turn
+        else {
+            error = "unknown suffix in \"" + token + "\" (use nothing, ' or 2)";
+            return std::nullopt;
+        }
+        moves.push_back({static_cast<Cube::Face>(faceIndex), turns});
+    }
+    return moves;
 }
 
 ScrambleResult generateScramble(int length) {

@@ -14,6 +14,11 @@ struct Move {
 
 std::string moveToString(const Move& m);
 
+// Parses standard notation such as "R U R' F2 D'" into moves.
+// Faces: U D L R F B (uppercase). Suffix: none = clockwise, ' = counter-
+// clockwise, 2 = half turn. Returns nullopt and fills `error` on bad input.
+std::optional<std::vector<Move>> parseMoves(const std::string& text, std::string& error);
+
 struct ScrambleResult {
     Cube cube;
     std::vector<Move> moves;
